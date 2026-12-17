@@ -16,6 +16,7 @@ import '../models/playback_status.dart';
 import '../models/recording_failure.dart';
 import '../models/track_info.dart';
 import '../models/video_adjust.dart';
+import '../utils/audio_chain.dart';
 import '../utils/gpu_quirks.dart';
 import '../utils/os_errors.dart';
 import '../utils/volume_curve.dart';
@@ -128,10 +129,11 @@ class AvController implements MediaController, FrameCapturer, StreamRecorder {
     await _setProperty('scale', 'spline36');
     await _setProperty('dscale', 'mitchell');
     await _setProperty('correct-downscaling', 'yes');
-    // mpv borne `volume` à `volume-max`, 130 par défaut : au-delà de 100 % il
-    // refuse de monter. On l'aligne sur la borne de l'application pour que le
-    // curseur amplifie vraiment jusqu'à 200 %, au lieu de plafonner en silence.
-    await _setProperty('volume-max', '${PlaybackState.maxVolume.round()}');
+    // Le volume de mpv s'arrête à 100 % : au-delà, c'est la chaîne audio
+    // d'OMNIA qui amplifie, avec son limiteur (audio_chain.dart). Le volume
+    // de mpv vient après tous les filtres, et l'amplification qu'il donnait
+    // écrêtait.
+    await _setProperty('volume-max', '100');
     await _applyCacheProperties();
   }
 
@@ -199,7 +201,13 @@ class AvController implements MediaController, FrameCapturer, StreamRecorder {
       s.buffering.listen((buffering) => _update((st) => st.copyWith(buffering: buffering))),
       // mpv rend son propre volume ; OMNIA parle en pourcentage (voir
       // volume_curve.dart).
-      s.volume.listen((volume) => _update((st) => st.copyWith(volume: percentForMpvVolume(volume)))),
+      // Au-delà de 100 %, mpv reste à 100 : c'est la chaîne audio qui monte.
+      // Son « 100 » ne doit pas ramener le curseur à 100 %.
+      s.volume.listen(
+        (volume) => _update(
+          (st) => st.volume > 100 && volume >= 99.5 ? st : st.copyWith(volume: volume),
+        ),
+      ),
       s.rate.listen((rate) {
         if (_opening && (rate - _persistedSpeed).abs() > 0.01) {
           // Pendant le chargement du fichier suivant, mpv réinitialise souvent le taux à 1.0.
@@ -436,17 +444,21 @@ class AvController implements MediaController, FrameCapturer, StreamRecorder {
       // qu'on rallume l'image. Posé avant l'ouverture, mpv ne décode alors
       // pas une seule image du nouveau fichier.
       if (state.audioOnly != _videoOff) await _setVideoOff(state.audioOnly);
+      // Le volume et la chaîne audio avant l'ouverture : le premier son sort
+      // déjà au bon niveau, sans saut au début de chaque fichier.
+      await player.setVolume(_engineVolumeFor(state.volume));
+      _equalizerGains = state.equalizerEnabled ? state.equalizerGains : Equalizer.flat;
+      _boost = boostGainFor(state.volume);
+      await _applyAudioChain();
 
       await player.open(Media(file.path), play: true);
 
       await player.setRate(_persistedSpeed);
-      await player.setVolume(mpvVolumeFor(state.volume));
       await _setMuted(state.muted);
       await _setProperty('sub-visibility', state.subtitlesVisible ? 'yes' : 'no');
       await _setProperty('sub-scale', state.subtitleScale.toStringAsFixed(2));
       await _applyNeutralAspect();
       await _applyAdjust(state.videoAdjust);
-      await _applyEqualizer(state.equalizerEnabled ? state.equalizerGains : Equalizer.flat);
     } on Object catch (e) {
       _opening = false;
       sink.update(
@@ -608,9 +620,15 @@ class AvController implements MediaController, FrameCapturer, StreamRecorder {
   Future<void> _setVolume(double volume) async {
     final v = volume.clamp(PlaybackState.minVolume, PlaybackState.maxVolume);
     if (_sink?.state.muted ?? false) await _setMuted(false);
-    await player.setVolume(mpvVolumeFor(v));
+    await player.setVolume(_engineVolumeFor(v));
+    await _setBoost(boostGainFor(v));
     _update((st) => st.copyWith(volume: v));
   }
+
+  /// Le volume de mpv pour le pourcentage [percent] d'OMNIA : le même
+  /// jusqu'à 100 %, où mpv applique la loi de VLC — (volume / 100)³ —, puis
+  /// 100. Au-delà, la chaîne audio amplifie.
+  static double _engineVolumeFor(double percent) => percent < 100 ? percent : 100.0;
 
   Future<void> _setMuted(bool muted) async {
     await _setProperty('mute', muted ? 'yes' : 'no');
@@ -661,6 +679,9 @@ class AvController implements MediaController, FrameCapturer, StreamRecorder {
     if (track == null) return;
     await player.setAudioTrack(track);
     _update((st) => st.copyWith(audioTrackId: id));
+    // Le réglage de la chaîne a gardé le gain d'avant le dernier cran du
+    // curseur : mpv la refait d'après lui en changeant de piste.
+    if (_boostInChain) await _applyAudioChain();
   }
 
   Future<void> _setSubtitleDelay(double seconds) async {
@@ -719,9 +740,56 @@ class AvController implements MediaController, FrameCapturer, StreamRecorder {
 
   // --- Égaliseur --------------------------------------------------------------
 
-  /// Remplace la chaîne de filtres audio. Une chaîne vide retire tout filtre.
+  /// Gains de l'égaliseur en place ; à plat quand il est éteint.
+  List<double> _equalizerGains = Equalizer.flat;
+
+  /// Amplification en place au-delà de 100 %, en amplitude ; 1 en deçà.
+  double _boost = 1;
+
+  /// Vrai quand la chaîne audio en place contient le filtre d'amplification.
+  bool _boostInChain = false;
+
+  /// Change les gains de l'égaliseur.
   Future<void> _applyEqualizer(List<double> gains) async {
-    await _setProperty('af', Equalizer.filterFor(gains));
+    _equalizerGains = gains;
+    await _applyAudioChain();
+  }
+
+  /// Remplace la chaîne de filtres audio. Une chaîne vide retire tout filtre.
+  Future<void> _applyAudioChain() async {
+    _boostInChain = _boost > 1;
+    await _setProperty(
+      'af',
+      audioFilterChain(equalizerGains: _equalizerGains, boost: _boost),
+    );
+  }
+
+  /// Change l'amplification au-delà de 100 %.
+  ///
+  /// La chaîne déjà en place, seul le gain change : on le règle dans le
+  /// filtre, sans refaire la chaîne — la refaire couperait le son un
+  /// instant à chaque cran du curseur. Elle n'est refaite qu'en passant
+  /// 100 %, dans un sens ou dans l'autre.
+  Future<void> _setBoost(double gain) async {
+    if ((gain - _boost).abs() < 1e-6) return;
+    _boost = gain;
+    if (gain > 1 && _boostInChain) {
+      await _mpvCommand(['af-command', boostChainLabel, 'volume', gain.toStringAsFixed(4), 'volume']);
+      return;
+    }
+    await _applyAudioChain();
+  }
+
+  /// Envoie une commande à mpv. Une commande refusée ne doit pas
+  /// interrompre la lecture : on l'ignore.
+  Future<void> _mpvCommand(List<String> command) async {
+    final platform = player.platform;
+    if (platform is! NativePlayer) return;
+    try {
+      await platform.command(command);
+    } on Object {
+      // Moteur sans fichier ouvert, ou commande inconnue de cette version.
+    }
   }
 
   // --- Extraits ---------------------------------------------------------------

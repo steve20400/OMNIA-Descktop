@@ -70,12 +70,9 @@ class PlaybackState {
 
   /// Bornes de volume.
   ///
-  /// Au-delà de 100 %, mpv amplifie réellement le signal : c'est ce qui rend
-  /// un 200 % franc, comme sur VLC — et non un plafond déguisé. Encore faut-il
-  /// que le moteur l'autorise : mpv borne `volume` à `volume-max` (130 par
-  /// défaut), qu'AvController porte à cette même valeur. Sans quoi hausser le
-  /// curseur au-delà de 100 ne changeait rien, et le son restait faible même à
-  /// fond.
+  /// Au-delà de 100 %, le son est réellement amplifié, selon la loi de VLC :
+  /// 200 % le multiplie par 8, comme le 200 % de VLC. Un limiteur l'empêche de
+  /// saturer (voir audio_chain.dart).
   static const double minVolume = 0;
   static const double maxVolume = 200;
 

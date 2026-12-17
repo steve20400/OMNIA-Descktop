@@ -242,6 +242,34 @@ jobs:
           fi
           bash tool/ci/run.sh "Affiche tirée par libmpv (Windows)"             flutter test --reporter expanded             test/core/services/video_frame_grabber_test.dart
 
+      # Le volume au-delà de 100 %, sur la libmpv livrée sous Windows : celle
+      # qu'entend l'utilisateur. Non bloquant le temps de faire ses preuves
+      # sur ce système ; l'annotation dit le résultat.
+      - name: Volume au-delà de 100 %
+        id: volume
+        continue-on-error: true
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          OMNIA_LIBMPV_TEST: '1'
+        run: |
+          release="$PWD/build/windows/x64/runner/Release"
+          export PATH="$release:$PATH"
+          if command -v cygpath >/dev/null 2>&1; then
+            export LIBMPV_LIBRARY_PATH="$(cygpath -w "$release/libmpv-2.dll")"
+          fi
+          mkdir -p build
+          bash tool/ci/run.sh "Volume au-delà de 100 % (Windows)" flutter test --reporter expanded --file-reporter json:build/rapport-volume.json test/core/controllers/av_controller_volume_test.dart
+
+      - name: Détail du volume
+        if: ${{ !cancelled() && steps.volume.outcome == 'failure' }}
+        continue-on-error: true
+        run: dart run tool/ci/test_failures.dart build/rapport-volume.json
+
+      - name: Volume vérifié
+        if: ${{ !cancelled() && steps.volume.outcome == 'success' }}
+        continue-on-error: true
+        run: dart run tool/ci/test_count.dart build/rapport-volume.json "Volume au-delà de 100 % (Windows)" 4
+
       # Version publiée plutôt qu'archivée : un artefact périme au bout de
       # 90 jours et n'est pas téléchargeable par l'application, alors qu'une
       # « release » reste en ligne indéfiniment sur la page Releases — c'est là
@@ -468,6 +496,26 @@ jobs:
       - name: Son seul vérifié
         if: ${{ !cancelled() && steps.sonseul.outcome == 'success' }}
         run: dart run tool/ci/test_count.dart build/rapport-son-seul.json "Son seul avec libmpv" 4
+
+      # Le volume au-delà de 100 % : mpv écrit ce qu'il ferait entendre, et
+      # l'on mesure le gain (la loi de VLC) et l'absence de saturation.
+      - name: Volume au-delà de 100 %
+        id: volume
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          OMNIA_LIBMPV_TEST: '1'
+        run: |
+          mkdir -p build
+          bash tool/ci/run.sh "Volume au-delà de 100 % (Linux)" flutter test --reporter expanded --file-reporter json:build/rapport-volume.json test/core/controllers/av_controller_volume_test.dart
+
+      - name: Détail du volume
+        if: ${{ !cancelled() && steps.volume.outcome == 'failure' }}
+        continue-on-error: true
+        run: dart run tool/ci/test_failures.dart build/rapport-volume.json
+
+      - name: Volume vérifié
+        if: ${{ !cancelled() && steps.volume.outcome == 'success' }}
+        run: dart run tool/ci/test_count.dart build/rapport-volume.json "Volume au-delà de 100 % (Linux)" 4
 
       - name: Compilation
         id: build
