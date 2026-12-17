@@ -1013,4 +1013,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get volumeLabel => 'Volume';
+
+  @override
+  String get audioOnlyListen => 'Écouter sans l\'image';
+
+  @override
+  String get audioOnlyShowPicture => 'Afficher l\'image';
+
+  @override
+  String get audioOnlyNote => 'Vidéo écoutée sans l\'image';
 }

@@ -115,7 +115,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (s.isDocument) return !s.miniPlayer;
     if (s.mediaType == MediaType.image) return s.fullscreen;
     if (!s.mediaType.isAv || s.status != PlaybackStatus.playing) return false;
-    return s.hasVideo || s.fullscreen;
+    return s.showsVideo || s.fullscreen;
   }
 
   /// Délai d'effacement de la barre sur un document.
@@ -275,7 +275,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     // L'écran reste allumé tant qu'une vidéo joue, et seulement là.
     ref.listen<bool>(
       playbackStateProvider.select(
-        (s) => shouldKeepScreenAwake(playing: s.isPlaying, hasVideo: s.hasVideo),
+        // Une vidéo écoutée sans l'image laisse l'écran s'éteindre.
+        (s) => shouldKeepScreenAwake(playing: s.isPlaying, hasVideo: s.showsVideo),
       ),
       (_, keepAwake) => ref.read(screenWakeProvider).setKeepAwake(keepAwake),
     );

@@ -88,6 +88,7 @@ void main() {
       SetEqualizerPreset('rock'),
       ToggleEqualizer(),
       ToggleMiniPlayer(),
+      ToggleAudioOnly(),
       // Phase 6
       ClearRecentFiles(),
       ClearResumePositions(),

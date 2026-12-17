@@ -470,5 +470,8 @@
   "recordingFailedHint": "La lecture n'a pas avancé, ou le dossier des captures est inaccessible.",
   "moreControls": "Plus de commandes",
   "controlBarResize": "Glisser pour régler la largeur. Double-clic : largeur automatique.",
-  "volumeLabel": "Volume"
+  "volumeLabel": "Volume",
+  "audioOnlyListen": "Écouter sans l'image",
+  "audioOnlyShowPicture": "Afficher l'image",
+  "audioOnlyNote": "Vidéo écoutée sans l'image"
 }

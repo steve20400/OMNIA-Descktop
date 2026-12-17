@@ -1888,6 +1888,24 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Volume'**
   String get volumeLabel;
+
+  /// No description provided for @audioOnlyListen.
+  ///
+  /// In fr, this message translates to:
+  /// **'Écouter sans l\'image'**
+  String get audioOnlyListen;
+
+  /// No description provided for @audioOnlyShowPicture.
+  ///
+  /// In fr, this message translates to:
+  /// **'Afficher l\'image'**
+  String get audioOnlyShowPicture;
+
+  /// No description provided for @audioOnlyNote.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vidéo écoutée sans l\'image'**
+  String get audioOnlyNote;
 }
 
 class _AppLocalizationsDelegate

@@ -447,6 +447,28 @@ jobs:
         if: ${{ !cancelled() && steps.son.outcome == 'success' }}
         run: dart run tool/ci/test_count.dart build/rapport-son.json "Son extrait de vraies vidéos" 5
 
+      # « Écouter sans l'image » sur le vrai moteur : une vraie vidéo (FFmpeg),
+      # l'image coupée, le son qui continue, l'image qui revient au même
+      # endroit. Compté comme le son extrait : aucune vérification sautée.
+      - name: Son seul avec libmpv
+        id: sonseul
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          OMNIA_LIBMPV_TEST: '1'
+          OMNIA_FFMPEG_TEST: '1'
+        run: |
+          mkdir -p build
+          bash tool/ci/run.sh "Son seul avec libmpv" flutter test --reporter expanded --file-reporter json:build/rapport-son-seul.json test/core/controllers/av_controller_audio_only_test.dart
+
+      - name: Détail du son seul
+        if: ${{ !cancelled() && steps.sonseul.outcome == 'failure' }}
+        continue-on-error: true
+        run: dart run tool/ci/test_failures.dart build/rapport-son-seul.json
+
+      - name: Son seul vérifié
+        if: ${{ !cancelled() && steps.sonseul.outcome == 'success' }}
+        run: dart run tool/ci/test_count.dart build/rapport-son-seul.json "Son seul avec libmpv" 4
+
       - name: Compilation
         id: build
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}

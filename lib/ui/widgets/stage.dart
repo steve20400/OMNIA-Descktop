@@ -68,12 +68,17 @@ class Stage extends ConsumerWidget {
     } else if (state.isDocument) {
       // Document en cours de chargement.
       content = const SizedBox.shrink(key: ValueKey('doc-loading'));
-    } else if (state.hasVideo) {
+    } else if (state.showsVideo) {
       media = true;
       content = const _VideoStage(key: ValueKey('video'));
     } else {
       media = true;
-      content = AudioStage(key: const ValueKey('audio'), file: state.file!);
+      // Une vidéo écoutée sans l'image prend la vue d'un son.
+      content = AudioStage(
+        key: const ValueKey('audio'),
+        file: state.file!,
+        videoWithoutPicture: state.audioOnly && state.hasVideo,
+      );
     }
 
     // Thème Mixte : ce que le média ne couvre pas reste noir. Le thème est

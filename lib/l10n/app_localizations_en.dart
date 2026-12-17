@@ -1008,4 +1008,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get volumeLabel => 'Volume';
+
+  @override
+  String get audioOnlyListen => 'Listen without the picture';
+
+  @override
+  String get audioOnlyShowPicture => 'Show the picture';
+
+  @override
+  String get audioOnlyNote => 'Video playing without the picture';
 }

@@ -261,7 +261,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
     final state = ref.watch(playbackStateProvider);
 
     Widget content;
-    if (state.hasVideo) {
+    if (state.showsVideo) {
       content = _video(state);
     } else if (state.mediaType == MediaType.image && state.hasFile) {
       content = _image(state);

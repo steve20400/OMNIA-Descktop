@@ -778,7 +778,7 @@ class PlaybackService implements PlaybackStateSink {
     }
     await window.setMinimumSize(_miniMinimum(shape));
     await window.setBounds(bounds);
-    if (shape > 0 && _state.hasVideo && _state.videoAspect != null) {
+    if (shape > 0 && _state.showsVideo && _state.videoAspect != null) {
       await window.setAspectRatio(shape);
       _aspectLocked = true;
     }
@@ -793,7 +793,8 @@ class PlaybackService implements PlaybackStateSink {
     if (aspect != null) return aspect;
     if (s.mediaType == MediaType.image) return 16.0 / 10.0;
     if (s.isDocument) return 4.0 / 3.0;
-    return s.hasVideo ? null : 0.0;
+    // Une vidéo écoutée sans l'image prend la forme d'un son : le bandeau.
+    return s.showsVideo ? null : 0.0;
   }
 
   /// Deux ratios qu'aucun redimensionnement ne distinguerait.
@@ -1078,7 +1079,7 @@ class PlaybackService implements PlaybackStateSink {
     try {
       path = await store.recordingPath(
         mediaPath: file.path,
-        audioOnly: !_state.hasVideo,
+        audioOnly: !_state.showsVideo,
         position: _state.position,
       );
     } on FileSystemException {
