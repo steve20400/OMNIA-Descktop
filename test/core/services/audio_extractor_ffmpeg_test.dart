@@ -23,8 +23,7 @@ bool _has(String tool) {
 /// Lancé exprès par la CI Linux (OMNIA_FFMPEG_TEST=1), où FFmpeg est
 /// installé avec les codecs voulus : ailleurs, une version d'FFmpeg sans
 /// libopus ou libvpx ferait échouer le test pour une raison étrangère à OMNIA.
-final bool _ffmpeg =
-    Platform.environment['OMNIA_FFMPEG_TEST'] == '1' && _has('ffmpeg') && _has('ffprobe');
+final bool _asked = Platform.environment['OMNIA_FFMPEG_TEST'] == '1';
 
 /// Fabrique une vidéo de trois secondes : une mire et un son de 440 Hz.
 File _make(Directory work, String name, List<String> codecs) {
@@ -67,7 +66,13 @@ void main() {
   setUp(() => work = Directory.systemTemp.createTempSync('omnia_son_reel_'));
   tearDown(() => work.deleteSync(recursive: true));
 
-  group('Son extrait de vraies vidéos', skip: _ffmpeg ? false : 'vérifié par la CI Linux, avec FFmpeg', () {
+  group('Son extrait de vraies vidéos', skip: _asked ? false : 'vérifié par la CI Linux, avec FFmpeg', () {
+    // Demandé mais impossible : c'est un échec, pas un test sauté — sans
+    // quoi l'étape passerait au vert sans rien avoir vérifié.
+    setUpAll(() {
+      if (!_has('ffmpeg') || !_has('ffprobe')) fail('FFmpeg ou ffprobe manque sur cette machine.');
+    });
+
     Future<void> check(String name, List<String> codecs, {required String extension}) async {
       final video = _make(work, name, codecs);
       final before = _probe(video);

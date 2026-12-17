@@ -441,6 +441,12 @@ jobs:
         continue-on-error: true
         run: dart run tool/ci/test_failures.dart build/rapport-son.json
 
+      # Un test sauté compte comme réussi : le nombre de vérifications
+      # réellement faites est dit en clair, et aucune ne doit manquer.
+      - name: Sons vérifiés
+        if: ${{ !cancelled() && steps.son.outcome == 'success' }}
+        run: dart run tool/ci/test_count.dart build/rapport-son.json "Son extrait de vraies vidéos" 5
+
       - name: Compilation
         id: build
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
