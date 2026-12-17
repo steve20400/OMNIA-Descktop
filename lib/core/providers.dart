@@ -15,6 +15,7 @@ import 'models/app_preferences.dart';
 import 'models/media_type.dart';
 import 'models/playback_state.dart';
 import 'models/playlist_state.dart';
+import 'services/audio_extraction_service.dart';
 import 'services/audio_metadata_service.dart';
 import 'services/firewall_access.dart';
 import 'services/folder_scanner.dart';
@@ -210,10 +211,25 @@ final playbackServiceProvider = Provider<PlaybackService>((ref) {
     history: ref.watch(historyStoreProvider),
     settings: ref.watch(settingsStoreProvider),
     screenshots: ref.watch(screenshotServiceProvider),
+    audioExtraction: ref.watch(audioExtractionServiceProvider),
     system: ref.watch(systemIntegrationProvider),
   );
   ref.onDispose(service.dispose);
   return service;
+});
+
+/// Le service qui extrait le son des vidéos, piloté par les commandes.
+final audioExtractionServiceProvider = Provider<AudioExtractionService>((ref) {
+  final service = AudioExtractionService();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// Où en est l'extraction du son, pour l'interface.
+final audioExtractionStatusProvider = StreamProvider<AudioExtractionStatus?>((ref) async* {
+  final service = ref.watch(audioExtractionServiceProvider);
+  yield service.current;
+  yield* service.changes;
 });
 
 /// État de lecture observable par l'interface.

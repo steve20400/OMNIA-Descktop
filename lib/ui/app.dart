@@ -13,6 +13,7 @@ import 'app_close.dart';
 import 'screens/player_screen.dart';
 import 'screens/splash_screen.dart';
 import 'theme/omnia_theme.dart';
+import 'widgets/audio_extraction_banner.dart';
 import 'widgets/connect_transfer_widgets.dart';
 
 /// Clé globale pour accéder au navigateur racine depuis n'importe où
@@ -161,6 +162,14 @@ class _OmniaAppState extends ConsumerState<OmniaApp> {
       navigatorKey: rootNavigatorKey,
       title: 'OMNIA',
       debugShowCheckedModeBanner: false,
+      // L'extraction du son se suit de partout : son bandeau est posé
+      // au-dessus des écrans, et non dans l'un d'eux.
+      builder: (context, child) => Stack(
+        children: [
+          ?child,
+          const AudioExtractionBanner(),
+        ],
+      ),
       theme: buildOmniaTheme(Brightness.light),
       darkTheme: buildOmniaTheme(Brightness.dark),
       // Le sombre est le thème d'OMNIA ; clair et système se choisissent

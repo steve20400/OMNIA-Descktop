@@ -424,6 +424,23 @@ jobs:
         run: |
           bash tool/ci/run.sh "Affiche tirée par libmpv (Linux)"             flutter test --reporter expanded             test/core/services/video_frame_grabber_test.dart
 
+      # L'extraction du son sur de vraies vidéos, fabriquées par FFmpeg et
+      # relues par ffprobe (T.5). FFmpeg ne sert qu'à vérifier : OMNIA ne s'en
+      # sert pas pour extraire. Ailleurs, ce test se saute.
+      - name: Son extrait de vraies vidéos
+        id: son
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          OMNIA_FFMPEG_TEST: '1'
+        run: |
+          mkdir -p build
+          bash tool/ci/run.sh "Son extrait de vraies vidéos"             flutter test --reporter expanded --file-reporter json:build/rapport-son.json             test/core/services/audio_extractor_ffmpeg_test.dart
+
+      - name: Détail des sons échoués
+        if: ${{ !cancelled() && steps.son.outcome == 'failure' }}
+        continue-on-error: true
+        run: dart run tool/ci/test_failures.dart build/rapport-son.json
+
       - name: Compilation
         id: build
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
