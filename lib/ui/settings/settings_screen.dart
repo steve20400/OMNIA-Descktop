@@ -21,6 +21,7 @@ import '../../core/utils/screenshot_naming.dart';
 import '../../core/utils/time_format.dart';
 import '../../l10n/app_localizations.dart';
 import '../app_close.dart';
+import '../licenses.dart';
 import '../player_focus.dart';
 import '../recent_files.dart';
 import '../theme/omnia_theme.dart';
@@ -707,6 +708,18 @@ class _GeneralSection extends ConsumerWidget {
                 ),
               );
             },
+          ),
+        ),
+        const SettingDivider(),
+        // Les bibliothèques tierces et leurs licences : mpv et FFmpeg sous
+        // LGPL, avec l'adresse de leur code source (CHANTIERS T.4).
+        SettingRow(
+          title: 'Licences',
+          hint: 'OMNIA utilise mpv, FFmpeg et d’autres bibliothèques, chacune sous sa propre licence.',
+          control: OmniaButton(
+            label: 'Voir les licences',
+            icon: Icons.article_outlined,
+            onPressed: () => showOmniaLicenses(context, version: version),
           ),
         ),
       ],

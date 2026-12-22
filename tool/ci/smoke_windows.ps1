@@ -6,8 +6,10 @@
 #    rester ouvert : libmpv, la fenêtre et le stockage local se sont initialisés.
 # 2. Une seconde instance reçoit un PDF, comme un fichier déposé sur l'icône :
 #    elle doit le confier à la première fenêtre et se terminer aussitôt.
-# 3. Après fermeture, l'historique prouve que libmpv a ouvert le son et que
-#    pdfium a ouvert le PDF (voir le détail à l'étape 3).
+# 3. Une troisième instance confie une vidéo : la libmpv LGPL doit la lire, et
+#    l'image doit s'afficher (une capture, dont on compte les couleurs).
+# 4. Après fermeture, l'historique prouve que libmpv a ouvert le son et la
+#    vidéo, et que pdfium a ouvert le PDF (voir le détail à l'étape 4).
 #
 # Une capture d'écran est prise à chaque étape, dans -OutDir.
 #
@@ -27,6 +29,8 @@ python tool/ci/make_samples.py $samples
 if ($LASTEXITCODE -ne 0) { throw 'Fichiers d''essai non générés.' }
 $wav = Join-Path $samples 'Musique\essai.wav'
 $pdf = Join-Path $samples 'Documents\essai.pdf'
+$video = Get-ChildItem -Path $samples -Recurse -Filter 'essai.y4m' | Select-Object -First 1 -ExpandProperty FullName
+if (-not $video) { throw 'Vidéo d''essai non générée.' }
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -99,7 +103,42 @@ Start-Sleep -Seconds 10
 Save-Screen '2-document-pdf.png'
 if ($first.HasExited) { Fail "OMNIA s'est arrêté après avoir reçu le PDF (code $($first.ExitCode))." }
 
-# 3. Fermeture normale (enregistrement de l'état), puis lecture de l'historique.
+# 3. Troisième instance, avec la vidéo. L'ancienne libmpv, réduite, ne savait
+#    pas lire ces images brutes ; la LGPL complète doit les lire et les
+#    afficher. Une image vide ou noire ne compte qu'une poignée de couleurs ;
+#    le dégradé qui défile en compte des dizaines.
+$third = Start-Omnia $video 'troisieme-instance'
+if (-not $third.WaitForExit(30000)) {
+  Save-Screen '3-troisieme-instance.png'
+  Fail 'La troisième instance est restée ouverte : la vidéo n''a pas été confiée à la première fenêtre.' 'troisieme-instance-stderr.txt'
+}
+Start-Sleep -Seconds 6
+Save-Screen '3-lecture-video.png'
+if ($first.HasExited) { Fail "OMNIA s'est arrêté en lisant la vidéo (code $($first.ExitCode))." }
+try {
+  $shot = [System.Drawing.Bitmap]::FromFile((Join-Path $OutDir '3-lecture-video.png'))
+  $colors = New-Object 'System.Collections.Generic.HashSet[int]'
+  $cx = [int]($shot.Width / 2)
+  $cy = [int]($shot.Height / 2)
+  for ($dx = -200; $dx -le 200; $dx += 8) {
+    for ($dy = -120; $dy -le 120; $dy += 8) {
+      $null = $colors.Add($shot.GetPixel($cx + $dx, $cy + $dy).ToArgb())
+    }
+  }
+  $shot.Dispose()
+  if ($colors.Count -ge 12) {
+    Write-Output "::notice title=Vidéo affichée (Windows)::$($colors.Count) couleurs au centre de l'écran pendant la lecture : l'image s'affiche."
+  } else {
+    Write-Output "::warning title=Vidéo affichée (Windows)::Seulement $($colors.Count) couleurs au centre de l'écran pendant la lecture : l'image ne s'affiche peut-être pas (voir 3-lecture-video.png)."
+  }
+} catch {
+  Write-Output "::warning title=Vidéo affichée (Windows)::Capture illisible : $($_.Exception.Message)"
+}
+# La vidéo dure douze secondes : on la laisse finir, pour que l'historique
+# la marque lue.
+Start-Sleep -Seconds 14
+
+# 4. Fermeture normale (enregistrement de l'état), puis lecture de l'historique.
 $null = $first.CloseMainWindow()
 if (-not $first.WaitForExit(20000)) {
   Write-Output '::warning title=Lancement réel (Windows)::OMNIA ne s''est pas fermé en 20 s ; arrêt forcé.'
@@ -135,10 +174,10 @@ $content = [System.Text.Encoding]::UTF8.GetString($buffer.ToArray())
 #   changeant de fichier), ou atteint sa fin (fichier marqué terminé). Les
 #   machines de la CI n'ont pas de sortie audio : c'est l'ouverture et le
 #   décodage qui sont prouvés, pas l'écoute.
-foreach ($name in @('essai.wav', 'essai.pdf')) {
+foreach ($name in @('essai.wav', 'essai.pdf', 'essai.y4m')) {
   $count = ([regex]::Matches($content, [regex]::Escape($name))).Count
   if ($count -eq 0) { Fail "$name est absent de l'historique : la commande d'ouverture n'est pas arrivée." }
   if ($count -lt 4) { Fail "$name a été reçu mais pas lu : libmpv ou pdfium n'ont pas pu l'ouvrir." }
 }
 
-Write-Output 'Lancement réel réussi : démarrage, son ouvert par libmpv, PDF confié par une seconde instance et ouvert par pdfium.'
+Write-Output 'Lancement réel réussi : démarrage, son ouvert par libmpv, PDF confié par une seconde instance et ouvert par pdfium, vidéo confiée par une troisième et lue par libmpv.'

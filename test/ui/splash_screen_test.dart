@@ -18,7 +18,7 @@ void main() {
     // Rendu initial : logo vectoriel et titre OMNIA
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('O M N I A'), findsOneWidget);
+    expect(find.text('OMNIA'), findsOneWidget);
     expect(find.text('LECTEUR UNIVERSEL'), findsOneWidget);
 
     // Un clic permet de passer immédiatement à la destination

@@ -89,4 +89,8 @@ flutter:
 dependency_overrides:
   media_kit_video:
     path: third_party/media_kit_video
+  # La libmpv de Windows passe sous LGPL, et complète : voir la tête de son
+  # CMakeLists.txt (CHANTIERS T.4).
+  media_kit_libs_windows_video:
+    path: third_party/media_kit_libs_windows_video
 

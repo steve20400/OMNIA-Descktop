@@ -112,11 +112,22 @@ jobs:
         if: ${{ !cancelled() && steps.tests.outcome == 'failure' }}
         run: dart run tool/ci/test_failures.dart build/rapport-tests.json
 
+      # La libmpv de Windows est sous LGPL (CHANTIERS T.4). Elle vient d'un
+      # dépôt qui ne garde ses versions que deux semaines : ce script la
+      # recopie, avec ses sources, dans une version de ce dépôt — d'où la
+      # compilation la télécharge. Une fois copiée, il ne fait plus rien.
+      - name: libmpv LGPL (copie dans le dépôt)
+        id: libmpv
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tool/ci/libmpv_mirror.sh
+
       # La compilation a lieu même si un test échoue : l'installateur reste
       # disponible, et l'exécution est de toute façon marquée en échec.
       - name: Compilation
         id: build
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.libmpv.outcome == 'success' }}
         run: bash tool/ci/run.sh "Compilation Windows" flutter build windows --release "--dart-define=OMNIA_VERSION=$OMNIA_VERSION"
 
       - name: Installateur
@@ -243,11 +254,11 @@ jobs:
           bash tool/ci/run.sh "Affiche tirée par libmpv (Windows)"             flutter test --reporter expanded             test/core/services/video_frame_grabber_test.dart
 
       # Le volume au-delà de 100 %, sur la libmpv livrée sous Windows : celle
-      # qu'entend l'utilisateur. Non bloquant le temps de faire ses preuves
-      # sur ce système ; l'annotation dit le résultat.
+      # qu'entend l'utilisateur. Bloquant : l'ancienne libmpv, réduite, n'avait
+      # ni amplificateur ni limiteur, et le son disparaissait au-delà de 100 %
+      # — une version qui n'y arrive pas ne doit pas être publiée.
       - name: Volume au-delà de 100 %
         id: volume
-        continue-on-error: true
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           OMNIA_LIBMPV_TEST: '1'
@@ -267,7 +278,6 @@ jobs:
 
       - name: Volume vérifié
         if: ${{ !cancelled() && steps.volume.outcome == 'success' }}
-        continue-on-error: true
         run: dart run tool/ci/test_count.dart build/rapport-volume.json "Volume au-delà de 100 % (Windows)" 4
 
       # Version publiée plutôt qu'archivée : un artefact périme au bout de

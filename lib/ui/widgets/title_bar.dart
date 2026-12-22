@@ -13,6 +13,7 @@ import '../shortcuts/shortcut_labels.dart';
 import '../theme/omnia_theme.dart';
 import 'always_on_top_button.dart';
 import 'omnia_icon_button.dart';
+import 'omnia_wordmark.dart';
 import 'recent_files_menu.dart';
 import 'window_drag_area.dart';
 
@@ -36,6 +37,9 @@ class TitleBar extends ConsumerWidget {
   /// Largeur sous laquelle le mot « OMNIA » s'efface : le nom du fichier
   /// compte davantage.
   static const double wordmarkMinWidth = 480;
+
+  /// Taille de la marque dans la barre : un repère, pas un titre.
+  static const double _wordmarkSize = 12;
 
   /// Titre le plus étroit qui vaille encore la peine d'être montré.
   static const double minTitleWidth = 80;
@@ -88,7 +92,7 @@ class TitleBar extends ConsumerWidget {
           final leftWidth = (Platform.isMacOS ? _macTrafficLights : 0.0) +
               OmniaMetrics.space4 +
               (showWordmark
-                  ? _textWidth(context, l10n.appTitle, type.wordmark) + OmniaMetrics.space3
+                  ? OmniaWordmark.widthFor(context, _wordmarkSize) + OmniaMetrics.space3
                   : 0.0) +
               3 * _leftButtonSize;
           final rightWidth = Platform.isMacOS ? 0.0 : 3 * OmniaMetrics.windowButtonWidth;
@@ -141,7 +145,7 @@ class TitleBar extends ConsumerWidget {
                     if (Platform.isMacOS) const SizedBox(width: _macTrafficLights),
                     const SizedBox(width: OmniaMetrics.space4),
                     if (showWordmark) ...[
-                      Text(l10n.appTitle, style: type.wordmark),
+                      const OmniaWordmark(size: _wordmarkSize, muted: true),
                       const SizedBox(width: OmniaMetrics.space3),
                     ],
                     const OpenMenuButton(),

@@ -28,6 +28,7 @@ import '../wheel_steps.dart';
 import '../widgets/control_bar.dart';
 import '../widgets/document_bar.dart';
 import '../widgets/find_bar.dart';
+import '../widgets/fullscreen_window_buttons.dart';
 import '../widgets/help_overlay.dart';
 import '../widgets/image_bar.dart';
 import '../widgets/mini_player.dart';
@@ -145,6 +146,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   // Ce qui retient les contrôles affichés.
   static const _barHold = 'chrome:control-bar';
+  static const _cornerHold = 'chrome:fullscreen-buttons';
   static const _toolPanelHold = 'chrome:tool-panel';
   static const _resumeHold = 'chrome:resume-prompt';
 
@@ -272,6 +274,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         if (!open) _chrome.release(_barHold);
       },
     );
+    // Même chose pour les boutons du plein écran, qui partent avec lui —
+    // souvent sous le pointeur, puisqu'on vient de cliquer pour en sortir.
+    ref.listen<bool>(
+      playbackStateProvider.select((s) => s.fullscreen),
+      (_, full) {
+        if (!full) _chrome.release(_cornerHold);
+      },
+    );
     // L'écran reste allumé tant qu'une vidéo joue, et seulement là.
     ref.listen<bool>(
       playbackStateProvider.select(
@@ -379,12 +389,37 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                         const ScreenshotFlash(),
                                         const OsdOverlay(),
                                         // Témoin « REC » : visible même contrôles
-                                        // masqués, tant qu'un extrait s'écrit.
-                                        const Positioned(
+                                        // masqués, tant qu'un extrait s'écrit. En
+                                        // plein écran, sous les boutons de la
+                                        // fenêtre.
+                                        Positioned(
                                           right: OmniaMetrics.space4,
-                                          top: OmniaMetrics.space4,
-                                          child: RecordingIndicator(),
+                                          top: fullscreen
+                                              ? OmniaMetrics.space4 + 56
+                                              : OmniaMetrics.space4,
+                                          child: const RecordingIndicator(),
                                         ),
+                                        // Plein écran : la barre de titre et son
+                                        // bouton de fermeture ont disparu. Ces
+                                        // boutons les remplacent, et suivent les
+                                        // contrôles.
+                                        if (fullscreen)
+                                          Positioned(
+                                            right: OmniaMetrics.space4,
+                                            top: OmniaMetrics.space4,
+                                            child: IgnorePointer(
+                                              ignoring: !chromeVisible,
+                                              child: MouseRegion(
+                                                onEnter: (_) => _chrome.hold(_cornerHold),
+                                                onExit: (_) => _chrome.release(_cornerHold),
+                                                child: AnimatedOpacity(
+                                                  opacity: chromeVisible ? 1 : 0,
+                                                  duration: OmniaMotion.reveal,
+                                                  child: const FullscreenWindowButtons(),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
                                         // Bornée à la scène : étroite, la barre de
                                         // recherche se resserre au lieu de sortir.
                                         if (isDocument && findVisible && search != null)
