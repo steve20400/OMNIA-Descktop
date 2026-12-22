@@ -89,6 +89,9 @@ void main() {
       ToggleEqualizer(),
       ToggleMiniPlayer(),
       ToggleAudioOnly(),
+      SetSleepTimer(minutes: 30),
+      SetSleepTimer(endOfFile: true),
+      SetSleepTimer(),
       // Phase 6
       ClearRecentFiles(),
       ClearResumePositions(),

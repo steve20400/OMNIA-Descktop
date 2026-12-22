@@ -1,4 +1,3 @@
-import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -442,16 +441,14 @@ class _LevelBar extends StatelessWidget {
 
 /// Ce qu'on dit d'un extrait raté, selon sa cause.
 ///
-/// Sous Windows, la bibliothèque vidéo livrée avec OMNIA ne sait pas écrire
-/// d'extrait : mieux vaut le dire franchement que d'accuser la lecture ou le
-/// dossier (CHANTIERS S.6).
-String recordingFailureHint(RecordingFailure reason, {required String fallback, bool? windows}) {
+/// Sous Windows, la libmpv d'avant ne savait pas écrire d'extrait, et le
+/// message le disait. La libmpv LGPL complète les écrit (CHANTIERS T.4) : le
+/// refus du moteur se dit désormais de la même façon partout.
+String recordingFailureHint(RecordingFailure reason, {required String fallback}) {
   return switch (reason) {
     RecordingFailure.notPlaying => 'La lecture doit avancer pour qu’un extrait s’enregistre.',
     RecordingFailure.folderUnavailable => 'Le dossier des extraits est inaccessible : vérifiez-le dans les paramètres.',
-    RecordingFailure.engineRefused => (windows ?? Platform.isWindows)
-        ? 'Les extraits ne sont pas encore disponibles sous Windows : la bibliothèque vidéo ne sait pas les écrire.'
-        : 'Le moteur vidéo a refusé d’enregistrer cet extrait.',
+    RecordingFailure.engineRefused => 'Le moteur vidéo a refusé d’enregistrer cet extrait.',
     RecordingFailure.containerRefused => 'Ce format ne peut pas être enregistré tel quel dans un extrait.',
     RecordingFailure.nothingRecorded => 'Rien n’a été enregistré : l’extrait était trop court.',
     RecordingFailure.unsupportedMedia => 'Seuls un son ou une vidéo s’enregistrent en extrait.',

@@ -216,14 +216,12 @@ void main() {
   });
 
   group('Extrait raté', () {
-    test('la cause est dite, et sous Windows le moteur qui ne sait pas écrire', () {
+    test('la cause est dite, de la même façon sous tous les systèmes', () {
+      // La libmpv LGPL de Windows écrit les extraits (CHANTIERS T.4) : le
+      // message « pas encore disponibles sous Windows » n'a plus lieu d'être.
       expect(
-        recordingFailureHint(RecordingFailure.engineRefused, fallback: '?', windows: true),
-        contains('pas encore disponibles sous Windows'),
-      );
-      expect(
-        recordingFailureHint(RecordingFailure.engineRefused, fallback: '?', windows: false),
-        isNot(contains('Windows')),
+        recordingFailureHint(RecordingFailure.engineRefused, fallback: '?'),
+        allOf(contains('refusé'), isNot(contains('Windows'))),
       );
       expect(recordingFailureHint(RecordingFailure.notPlaying, fallback: '?'), contains('lecture'));
       expect(recordingFailureHint(RecordingFailure.none, fallback: 'défaut'), 'défaut');

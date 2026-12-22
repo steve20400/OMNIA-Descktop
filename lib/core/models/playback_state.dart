@@ -23,6 +23,8 @@ class PlaybackState {
     this.buffering = false,
     this.hasVideo = false,
     this.audioOnly = false,
+    this.sleepTimerEnd,
+    this.sleepAtEndOfFile = false,
     this.videoWidth = 0,
     this.videoHeight = 0,
     this.volume = 100,
@@ -119,6 +121,14 @@ class PlaybackState {
   /// verrouillé. Reste vrai d'un fichier à l'autre de la liste, jusqu'à ce
   /// qu'on rallume l'image ou qu'on ferme le lecteur.
   final bool audioOnly;
+
+  /// Minuterie de sommeil : l'heure où la lecture se met en pause, ou
+  /// [sleepAtEndOfFile] pour la fin du fichier en cours.
+  final DateTime? sleepTimerEnd;
+  final bool sleepAtEndOfFile;
+
+  /// Une minuterie de sommeil est réglée.
+  bool get sleepTimerActive => sleepTimerEnd != null || sleepAtEndOfFile;
 
   /// Dimensions d'affichage de l'image en pixels (rapport d'aspect et rotation
   /// compris) ; 0 tant qu'elles ne sont pas connues : elles arrivent après
@@ -282,6 +292,9 @@ class PlaybackState {
     bool? buffering,
     bool? hasVideo,
     bool? audioOnly,
+    DateTime? sleepTimerEnd,
+    bool clearSleepTimer = false,
+    bool? sleepAtEndOfFile,
     int? videoWidth,
     int? videoHeight,
     double? volume,
@@ -341,6 +354,8 @@ class PlaybackState {
       buffering: buffering ?? this.buffering,
       hasVideo: hasVideo ?? this.hasVideo,
       audioOnly: audioOnly ?? this.audioOnly,
+      sleepTimerEnd: clearSleepTimer ? null : (sleepTimerEnd ?? this.sleepTimerEnd),
+      sleepAtEndOfFile: sleepAtEndOfFile ?? this.sleepAtEndOfFile,
       videoWidth: videoWidth ?? this.videoWidth,
       videoHeight: videoHeight ?? this.videoHeight,
       volume: volume ?? this.volume,
@@ -398,6 +413,8 @@ class PlaybackState {
         'buffering': buffering,
         'hasVideo': hasVideo,
         'audioOnly': audioOnly,
+        'sleepTimerEndMs': sleepTimerEnd?.millisecondsSinceEpoch,
+        'sleepAtEndOfFile': sleepAtEndOfFile,
         'videoWidth': videoWidth,
         'videoHeight': videoHeight,
         'volume': volume,
@@ -460,6 +477,10 @@ class PlaybackState {
       buffering: json['buffering'] as bool? ?? false,
       hasVideo: json['hasVideo'] as bool? ?? false,
       audioOnly: json['audioOnly'] as bool? ?? false,
+      sleepTimerEnd: json['sleepTimerEndMs'] is num
+          ? DateTime.fromMillisecondsSinceEpoch((json['sleepTimerEndMs'] as num).toInt())
+          : null,
+      sleepAtEndOfFile: json['sleepAtEndOfFile'] as bool? ?? false,
       videoWidth: (json['videoWidth'] as num?)?.toInt() ?? 0,
       videoHeight: (json['videoHeight'] as num?)?.toInt() ?? 0,
       volume: (json['volume'] as num?)?.toDouble() ?? 100,

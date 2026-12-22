@@ -1017,4 +1017,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioOnlyNote => 'Video playing without the picture';
+
+  @override
+  String get sleepTimer => 'Sleep timer';
+
+  @override
+  String get sleepTimerOff => 'Off';
+
+  @override
+  String get sleepTimerEndOfFile => 'At the end of the file';
+
+  @override
+  String get sleepTimerStopsIn => 'Pauses in';
+
+  @override
+  String get keyMediaNext => 'Next track';
+
+  @override
+  String get keyMediaPrevious => 'Previous track';
 }

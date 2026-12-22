@@ -501,6 +501,29 @@ void main() {
       expect(av.opened, hasLength(1));
     });
 
+    test('minuterie « à la fin du fichier » : on s’arrête là, une seule fois', () async {
+      bus.dispatch(const SetSleepTimer(endOfFile: true));
+      await openFirst();
+      av.finish();
+      await settle();
+      expect(service.state.file?.name, 'ep1.mkv', reason: 'Pas d’enchaînement.');
+      expect(av.opened, hasLength(1));
+      expect(service.state.sleepAtEndOfFile, isFalse, reason: 'Elle ne sert qu’une fois.');
+    });
+
+    test('minuterie en minutes : l’heure de la pause est retenue, puis annulée', () async {
+      await openFirst();
+      final before = DateTime.now();
+      bus.dispatch(const SetSleepTimer(minutes: 30));
+      await settle();
+      final end = service.state.sleepTimerEnd;
+      expect(end, isNotNull);
+      expect(end!.difference(before).inSeconds, inInclusiveRange(29 * 60, 30 * 60 + 5));
+      bus.dispatch(const SetSleepTimer());
+      await settle();
+      expect(service.state.sleepTimerActive, isFalse);
+    });
+
     test('mode « répéter » rejoue sans rouvrir le fichier', () async {
       bus.dispatch(const SetLoopMode(EndOfPlaybackMode.repeatOne));
       await openFirst();

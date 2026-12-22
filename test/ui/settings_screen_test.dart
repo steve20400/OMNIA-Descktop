@@ -190,7 +190,11 @@ void main() {
       final keymap = harness.container.read(keymapProvider);
       expect(keymap.combosFor(ShortcutAction.screenshot).single.keyId,
           LogicalKeyboardKey.keyN.keyId);
-      expect(keymap.combosFor(ShortcutAction.nextFile), isEmpty);
+      // N lui est retiré ; la touche média « piste suivante » lui reste.
+      expect(
+        keymap.combosFor(ShortcutAction.nextFile).map((c) => c.keyId),
+        isNot(contains(LogicalKeyboardKey.keyN.keyId)),
+      );
     });
 
     testWidgets('Échap annule la saisie sans rien changer, ni fermer l’écran', (tester) async {

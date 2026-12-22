@@ -473,5 +473,11 @@
   "volumeLabel": "Volume",
   "audioOnlyListen": "Écouter sans l'image",
   "audioOnlyShowPicture": "Afficher l'image",
-  "audioOnlyNote": "Vidéo écoutée sans l'image"
+  "audioOnlyNote": "Vidéo écoutée sans l'image",
+  "sleepTimer": "Minuterie de sommeil",
+  "sleepTimerOff": "Désactivée",
+  "sleepTimerEndOfFile": "À la fin du fichier",
+  "sleepTimerStopsIn": "Pause dans",
+  "keyMediaNext": "Piste suivante",
+  "keyMediaPrevious": "Piste précédente"
 }

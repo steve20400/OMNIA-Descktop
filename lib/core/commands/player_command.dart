@@ -142,6 +142,10 @@ sealed class PlayerCommand {
       'setEqualizerPreset' => SetEqualizerPreset(_string(json, 'preset')),
       'toggleEqualizer' => const ToggleEqualizer(),
       'toggleAudioOnly' => const ToggleAudioOnly(),
+      'setSleepTimer' => SetSleepTimer(
+          minutes: (json['minutes'] as num?)?.toInt() ?? 0,
+          endOfFile: json['endOfFile'] == true,
+        ),
       'toggleMiniPlayer' => const ToggleMiniPlayer(),
       _ => throw FormatException('Commande inconnue : $type'),
     };
@@ -881,6 +885,22 @@ final class ToggleEqualizer extends PlayerCommand {
   const ToggleEqualizer();
   @override
   String get type => 'toggleEqualizer';
+}
+
+// --- Minuterie de sommeil ----------------------------------------------------
+
+/// Met la lecture en pause dans [minutes] minutes, ou à la fin du fichier en
+/// cours ([endOfFile]) ; sans l'un ni l'autre, désactive la minuterie.
+///
+/// Très demandée pour un son ou un podcast qu'on écoute en s'endormant.
+final class SetSleepTimer extends PlayerCommand {
+  const SetSleepTimer({this.minutes = 0, this.endOfFile = false});
+  final int minutes;
+  final bool endOfFile;
+  @override
+  String get type => 'setSleepTimer';
+  @override
+  Map<String, Object?> get arguments => {'minutes': minutes, 'endOfFile': endOfFile};
 }
 
 // --- Son seul ----------------------------------------------------------------
