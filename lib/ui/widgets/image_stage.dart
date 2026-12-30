@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/commands/player_command.dart';
 import '../../core/models/document_layout.dart';
 import '../../core/models/media_file.dart';
+import '../../core/models/playback_state.dart';
 import '../../core/providers.dart';
 
 import '../shortcuts/shortcut_handler.dart';
@@ -101,6 +102,24 @@ class _ImageStageState extends ConsumerState<ImageStage> {
     }
   }
 
+  /// Un pincement fini (pavé tactile, écran tactile) rejoint le zoom de la
+  /// lecture, que la projection miroir transmet — vers un téléphone comme
+  /// vers une autre machine. L'image ne bouge pas : la translation compense
+  /// l'échelle reprise par le zoom.
+  void _foldPinch(double zoom) {
+    final m = _transform.value;
+    final scale = m.getMaxScaleOnAxis();
+    if (!scale.isFinite || (scale - 1).abs() < 0.01) return;
+    final c = _stage.center(Offset.zero);
+    _transform.value = Matrix4.identity()
+      ..setTranslationRaw(
+        m.storage[12] + (scale - 1) * c.dx,
+        m.storage[13] + (scale - 1) * c.dy,
+        0,
+      );
+    ref.dispatch(SetZoom(zoom * scale));
+  }
+
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
     // Zoom à la molette avec Ctrl enfoncé, ou zoom direct
@@ -135,9 +154,12 @@ class _ImageStageState extends ConsumerState<ImageStage> {
                   return InteractiveViewer(
                   transformationController: _transform,
                   panEnabled: !state.miniPlayer,
-                  minScale: 0.1,
-                  maxScale: 10.0,
+                  // Le pincement reste dans les bornes du zoom de la lecture,
+                  // qu'il rejoint une fois fini.
+                  minScale: PlaybackState.minZoom / state.zoom,
+                  maxScale: PlaybackState.maxZoom / state.zoom,
                   boundaryMargin: const EdgeInsets.all(double.infinity),
+                  onInteractionEnd: (_) => _foldPinch(state.zoom),
                   child: Center(
                     child: Transform.scale(
                       scale: state.zoom,

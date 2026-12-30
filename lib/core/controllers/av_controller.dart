@@ -636,10 +636,8 @@ class AvController implements MediaController, FrameCapturer, StreamRecorder {
   }
 
   Future<void> _setSpeed(double speed) async {
-    // Arrondi au pas de 0,25 puis bornage 0,25×–4×.
-    final steps = (speed / PlaybackState.speedStep).round();
-    final s = (steps * PlaybackState.speedStep)
-        .clamp(PlaybackState.minSpeed, PlaybackState.maxSpeed);
+    // Arrondi au pas de 0,05 puis bornage 0,25×–4×.
+    final s = PlaybackState.roundSpeed(speed);
     _persistedSpeed = s;
     await player.setRate(s);
     // En lecture rapide, mpv peut sauter des images en retard dès le

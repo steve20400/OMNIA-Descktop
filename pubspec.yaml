@@ -42,6 +42,9 @@ dependencies:
 
   # Empêcher la mise en veille de l'écran pendant une vidéo
   wakelock_plus: ^1.8.0
+  # Veille sous Linux : gestionnaire de session de GNOME, économiseur d'écran,
+  # portail (voir linux_screen_wake.dart). Déjà tiré par wakelock_plus.
+  dbus: ^0.7.15
 
   # Métadonnées audio (tags, pochettes), pur Dart
   audio_metadata_reader: ^1.7.1

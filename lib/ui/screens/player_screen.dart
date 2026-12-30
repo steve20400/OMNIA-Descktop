@@ -282,13 +282,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         if (!full) _chrome.release(_cornerHold);
       },
     );
-    // L'écran reste allumé tant qu'une vidéo joue, et seulement là.
-    ref.listen<bool>(
-      playbackStateProvider.select(
-        // Une vidéo écoutée sans l'image laisse l'écran s'éteindre.
-        (s) => shouldKeepScreenAwake(playing: s.isPlaying, hasVideo: s.showsVideo),
-      ),
-      (_, keepAwake) => ref.read(screenWakeProvider).setKeepAwake(keepAwake),
+    // Veille : l'écran reste allumé pendant une vidéo, ou un document, une
+    // image en plein écran ; la machine reste éveillée pendant un son. Une
+    // vidéo écoutée sans l'image laisse l'écran s'éteindre.
+    ref.listen<WakeNeed>(
+      playbackStateProvider.select(wakeNeedFor),
+      (_, need) => ref.read(screenWakeProvider).setNeed(need),
     );
 
     // Le mini-lecteur remplace tout l'écran : il a besoin des mêmes bordures

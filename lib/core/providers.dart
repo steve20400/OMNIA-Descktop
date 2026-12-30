@@ -20,6 +20,7 @@ import 'services/audio_metadata_service.dart';
 import 'services/firewall_access.dart';
 import 'services/folder_scanner.dart';
 import 'services/history_store.dart';
+import 'services/linux_screen_wake.dart';
 import 'services/local_storage.dart';
 import 'services/omnia_connect_service.dart';
 import 'services/playback_service.dart';
@@ -67,7 +68,17 @@ final folderScannerProvider =
     Provider<FolderScanner>((_) => const IsolateFolderScanner());
 
 /// Maintien de l'écran allumé pendant une vidéo.
-final screenWakeProvider = Provider<ScreenWake>((_) => const WakelockScreenWake());
+/// La veille de l'écran et de la machine. Sous Linux, OMNIA la demande par
+/// toutes les voies des bureaux (GNOME, KDE, portail) : le seul portail ne
+/// suffisait pas sous Ubuntu, et rien ne tenait la machine éveillée pendant un
+/// son (retour du 30 décembre).
+final screenWakeProvider = Provider<ScreenWake>(
+  // Sous `flutter test`, pas de bus de session à joindre : le plugin, lui,
+  // échoue sans bruit.
+  (_) => Platform.isLinux && !Platform.environment.containsKey('FLUTTER_TEST')
+      ? LinuxScreenWake()
+      : const WakelockScreenWake(),
+);
 
 /// Accès d'OMNIA Connect à travers le pare-feu du système.
 ///

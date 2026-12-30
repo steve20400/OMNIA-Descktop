@@ -427,10 +427,7 @@ class AppPreferences {
     return best;
   }
 
-  static double _speed(double value) {
-    final steps = (value / 0.25).round();
-    return (steps * 0.25).clamp(0.25, 4.0);
-  }
+  static double _speed(double value) => PlaybackState.roundSpeed(value);
 
   static String _pattern(String value) {
     final v = value.trim();

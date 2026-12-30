@@ -158,6 +158,10 @@ class _MediaKitSurface extends ConsumerWidget {
     return Video(
       controller: ref.watch(videoControllerProvider),
       controls: NoVideoControls,
+      // Une fenêtre réduite ou cachée ne met pas la vidéo en pause : on écoute
+      // souvent un film en faisant autre chose. C'est au lecteur, pas au
+      // système, de décider de la pause.
+      pauseUponEnteringBackgroundMode: false,
       // La scène peint déjà le fond velours derrière la vidéo.
       fill: Colors.transparent,
       fit: fit,
