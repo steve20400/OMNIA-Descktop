@@ -54,7 +54,8 @@ apps:
     environment:
       # media_kit ouvre la libmpv construite plus bas, pas une autre.
       LIBMPV_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libmpv.so.2
-      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/usr/lib:$LD_LIBRARY_PATH
+      LD_LIBRARY_PATH: >-
+        $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/usr/lib:$LD_LIBRARY_PATH
 
 parts:
   # --- FFmpeg, en LGPL --------------------------------------------------------------
@@ -184,7 +185,7 @@ parts:
       fi
       craftctl default
       # Contrôle : la libmpv compilée ne doit contenir aucune partie GPL.
-      CONFIG="$(find "$CRAFT_PART_BUILD" -maxdepth 3 -name config.h -path '*' | head -n 1)"
+      CONFIG="$(find "$CRAFT_PART_BUILD" -maxdepth 3 -name config.h | head -n 1)"
       grep -q 'HAVE_GPL 0' "$CONFIG" || {
         echo "libmpv n'est pas en LGPL ($CONFIG) : arrêt." >&2
         exit 1
@@ -214,11 +215,13 @@ parts:
     override-pull: |
       craftctl default
       # La version publiée : celle de la dernière étiquette (v0.1.257 → 0.1.257).
-      craftctl set version="$(git -C "$CRAFT_PROJECT_DIR" describe --tags --abbrev=0 --match 'v0.*' | sed 's/^v//')"
+      TAG="$(git -C "$CRAFT_PROJECT_DIR" describe --tags --abbrev=0 --match 'v0.*')"
+      craftctl set version="${TAG#v}"
     override-build: |
       # Flutter à la version de la CI (.github/workflows/ci.yml, FLUTTER_VERSION).
       SDK="$CRAFT_PART_BUILD/../flutter-sdk"
-      [ -d "$SDK" ] || git clone --depth 1 --branch 3.44.8 https://github.com/flutter/flutter.git "$SDK"
+      [ -d "$SDK" ] || git clone --depth 1 --branch 3.44.8 \
+        https://github.com/flutter/flutter.git "$SDK"
       export PATH="$SDK/bin:$PATH"
       flutter config --no-analytics
       flutter --version
@@ -227,8 +230,10 @@ parts:
 
       mkdir -p "$CRAFT_PART_INSTALL/omnia"
       cp -r build/linux/x64/release/bundle/. "$CRAFT_PART_INSTALL/omnia/"
-      cp linux/dev.omnia.omnia.svg LICENSE THIRD_PARTY_NOTICES.md PRIVACY.md "$CRAFT_PART_INSTALL/omnia/"
+      cp linux/dev.omnia.omnia.svg LICENSE THIRD_PARTY_NOTICES.md PRIVACY.md \
+        "$CRAFT_PART_INSTALL/omnia/"
       # Le lanceur : la commande du snap, et l'icône dans le snap.
       sed -e 's|^Exec=omnia |Exec=omnia-player |' \
           -e 's|^Icon=.*|Icon=${SNAP}/omnia/dev.omnia.omnia.svg|' \
-          linux/dev.omnia.omnia.desktop > "$CRAFT_PART_INSTALL/omnia/dev.omnia.omnia.desktop"
+          linux/dev.omnia.omnia.desktop \
+          > "$CRAFT_PART_INSTALL/omnia/dev.omnia.omnia.desktop"
