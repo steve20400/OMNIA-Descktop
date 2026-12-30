@@ -1,0 +1,234 @@
+# OMNIA pour le Snap Store — BROUILLON à valider sur une machine Ubuntu 24.04.
+#
+# Rédigé sous Windows, sans avoir pu être construit ici : chaque partie est à
+# vérifier pas à pas (voir le guide « Déployer OMNIA en snap »). Les points
+# qui ne se négocient pas :
+#
+# - Licence. OMNIA n'est pas un logiciel libre : le snap ne doit embarquer
+#   AUCUNE partie sous GPL. La libmpv2 et le FFmpeg d'Ubuntu sont construits
+#   avec --enable-gpl : ne jamais les mettre dans le snap (ni libmpv2, ni
+#   libavcodec60/61, ni le snap « mpv »). FFmpeg et mpv sont compilés ici
+#   même, en LGPL : FFmpeg sans --enable-gpl ni --enable-nonfree, mpv avec
+#   -Dgpl=false. Même principe que la libmpv LGPL de Windows (CHANTIERS T.4).
+# - Mises à jour. Dans un snap, c'est snapd qui met OMNIA à jour : la mise à
+#   jour intégrée se coupe d'elle-même (UpdateService.managedBySnap).
+
+name: omnia-player
+title: OMNIA
+base: core24
+adopt-info: omnia
+summary: Lecteur universel — vidéo, musique, PDF, documents et images
+description: |
+  OMNIA lit les vidéos, la musique, les PDF, les documents texte et les images
+  dans une seule application, sans publicité ni compte.
+
+  OMNIA Connect relie un téléphone et une machine sur le même réseau :
+  télécommande, projection (fichier, miroir, écran) et transfert de fichiers.
+grade: stable
+confinement: strict
+license: Proprietary
+website: https://github.com/steve20400/OMNIA-Descktop
+issues: https://github.com/steve20400/OMNIA-Descktop/issues
+icon: linux/dev.omnia.omnia.svg
+
+platforms:
+  amd64:
+
+apps:
+  omnia-player:
+    command: omnia/omnia
+    desktop: omnia/dev.omnia.omnia.desktop
+    extensions: [gnome]
+    plugs:
+      - home
+      # Clés USB, cartes SD, disques externes (/media, /mnt) : à connecter à
+      # la main (snap connect), ou auto-connexion à demander au Snap Store.
+      - removable-media
+      - network
+      # OMNIA Connect écoute sur le port 41530.
+      - network-bind
+      - audio-playback
+      # Veille : gestionnaire de session de GNOME et économiseur d'écran
+      # (linux_screen_wake.dart). Le portail passe par « desktop ».
+      - screen-inhibit-control
+    environment:
+      # media_kit ouvre la libmpv construite plus bas, pas une autre.
+      LIBMPV_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libmpv.so.2
+      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/usr/lib:$LD_LIBRARY_PATH
+
+parts:
+  # --- FFmpeg, en LGPL --------------------------------------------------------------
+  ffmpeg:
+    plugin: autotools
+    source: https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz
+    # À remplir après le premier téléchargement : sha256sum ffmpeg-7.1.1.tar.xz
+    # source-checksum: sha256/...
+    autotools-configure-parameters:
+      - --prefix=/usr
+      - --libdir=/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR
+      - --enable-shared
+      - --disable-static
+      - --disable-programs
+      - --disable-doc
+      - --disable-debug
+      # Surtout pas --enable-gpl, ni --enable-nonfree.
+      - --enable-gnutls
+      - --enable-libdav1d
+      - --enable-libvpx
+      - --enable-libopus
+      - --enable-libvorbis
+      - --enable-libmp3lame
+      - --enable-libxml2
+      - --enable-vaapi
+      - --enable-libdrm
+    build-packages:
+      - nasm
+      - pkg-config
+      - libgnutls28-dev
+      - libdav1d-dev
+      - libvpx-dev
+      - libopus-dev
+      - libvorbis-dev
+      - libmp3lame-dev
+      - libxml2-dev
+      - libva-dev
+      - libdrm-dev
+      - zlib1g-dev
+      - libbz2-dev
+      - liblzma-dev
+    stage-packages:
+      - libgnutls30t64
+      - libdav1d7
+      - libvpx9
+      - libopus0
+      - libvorbis0a
+      - libvorbisenc2
+      - libmp3lame0
+      - libxml2
+      - libva2
+      - libva-drm2
+      - libdrm2
+    override-build: |
+      craftctl default
+      # Contrôle : la licence compilée doit être la LGPL.
+      grep -q 'define FFMPEG_LICENSE "LGPL' config.h || {
+        echo "FFmpeg n'est pas en LGPL : arrêt." >&2
+        exit 1
+      }
+    prime:
+      - -usr/include
+      - -usr/lib/*/pkgconfig
+      - -usr/share/doc
+      - -usr/share/man
+      - -usr/share/ffmpeg
+
+  # --- libmpv, en LGPL --------------------------------------------------------------
+  mpv:
+    after: [ffmpeg]
+    plugin: meson
+    source: https://github.com/mpv-player/mpv.git
+    source-tag: v0.39.0
+    meson-parameters:
+      - --prefix=/usr
+      - --libdir=lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR
+      - --buildtype=release
+      - -Dgpl=false
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      # Parties sous GPL, ou inutiles à OMNIA : coupées explicitement.
+      - -Dx11=disabled
+      - -Ddvdnav=disabled
+      - -Dcdda=disabled
+      - -Drubberband=disabled
+      - -Dvapoursynth=disabled
+      - -Dlua=disabled
+      - -Djavascript=disabled
+      - -Dmanpage-build=disabled
+      - -Dhtml-build=disabled
+    build-packages:
+      - meson
+      - ninja-build
+      - pkg-config
+      - python3
+      - libass-dev
+      - libplacebo-dev
+      - libpulse-dev
+      - libasound2-dev
+      - libpipewire-0.3-dev
+      - libwayland-dev
+      - wayland-protocols
+      - libxkbcommon-dev
+      - libegl-dev
+      - libgl-dev
+      - libgbm-dev
+      - libjpeg-dev
+      - liblcms2-dev
+      - libuchardet-dev
+      - libzimg-dev
+    stage-packages:
+      - libass9
+      - libplacebo338
+      - libpulse0
+      - libasound2t64
+      - libpipewire-0.3-0t64
+      - libjpeg-turbo8
+      - liblcms2-2
+      - libuchardet0
+      - libzimg2
+    override-build: |
+      # La libmpv doit se lier au FFmpeg LGPL de la partie précédente, pas à
+      # celui d'Ubuntu : aucun paquet libavcodec-dev ne doit être installé.
+      if dpkg -s libavcodec-dev >/dev/null 2>&1; then
+        echo "libavcodec-dev (GPL) est installé : arrêt." >&2
+        exit 1
+      fi
+      craftctl default
+      # Contrôle : la libmpv compilée ne doit contenir aucune partie GPL.
+      CONFIG="$(find "$CRAFT_PART_BUILD" -maxdepth 3 -name config.h -path '*' | head -n 1)"
+      grep -q 'HAVE_GPL 0' "$CONFIG" || {
+        echo "libmpv n'est pas en LGPL ($CONFIG) : arrêt." >&2
+        exit 1
+      }
+    prime:
+      - -usr/include
+      - -usr/lib/*/pkgconfig
+      - -usr/share/doc
+      - -usr/share/man
+
+  # --- OMNIA ------------------------------------------------------------------------
+  omnia:
+    after: [mpv]
+    plugin: nil
+    source: .
+    build-packages:
+      - git
+      - curl
+      - unzip
+      - xz-utils
+      - clang
+      - cmake
+      - ninja-build
+      - pkg-config
+      - liblzma-dev
+      - libstdc++-12-dev
+    override-pull: |
+      craftctl default
+      # La version publiée : celle de la dernière étiquette (v0.1.257 → 0.1.257).
+      craftctl set version="$(git -C "$CRAFT_PROJECT_DIR" describe --tags --abbrev=0 --match 'v0.*' | sed 's/^v//')"
+    override-build: |
+      # Flutter à la version de la CI (.github/workflows/ci.yml, FLUTTER_VERSION).
+      SDK="$CRAFT_PART_BUILD/../flutter-sdk"
+      [ -d "$SDK" ] || git clone --depth 1 --branch 3.44.8 https://github.com/flutter/flutter.git "$SDK"
+      export PATH="$SDK/bin:$PATH"
+      flutter config --no-analytics
+      flutter --version
+      flutter pub get
+      flutter build linux --release --dart-define=OMNIA_VERSION="$(craftctl get version)"
+
+      mkdir -p "$CRAFT_PART_INSTALL/omnia"
+      cp -r build/linux/x64/release/bundle/. "$CRAFT_PART_INSTALL/omnia/"
+      cp linux/dev.omnia.omnia.svg LICENSE THIRD_PARTY_NOTICES.md PRIVACY.md "$CRAFT_PART_INSTALL/omnia/"
+      # Le lanceur : la commande du snap, et l'icône dans le snap.
+      sed -e 's|^Exec=omnia |Exec=omnia-player |' \
+          -e 's|^Icon=.*|Icon=${SNAP}/omnia/dev.omnia.omnia.svg|' \
+          linux/dev.omnia.omnia.desktop > "$CRAFT_PART_INSTALL/omnia/dev.omnia.omnia.desktop"

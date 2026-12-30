@@ -93,10 +93,35 @@ class UpdateService {
       StreamController<UpdateStatus>.broadcast();
   Stream<UpdateStatus> get statusStream => _statusController.stream;
 
+  /// Vrai quand OMNIA tourne dans un snap : c'est snapd qui le met à jour,
+  /// en arrière-plan, depuis le Snap Store.
+  static bool get managedBySnap {
+    if (!Platform.isLinux) return false;
+    final env = Platform.environment;
+    return env.containsKey('SNAP') && env.containsKey('SNAP_NAME');
+  }
+
   Future<UpdateInfo> checkForUpdates({String channel = 'stable'}) async {
     _status = UpdateStatus.checking;
     _errorMessage = null;
     _statusController.add(_status);
+
+    // Dans un snap, l'archive de GitHub s'installerait dans le dossier privé
+    // du snap, sans jamais remplacer l'application : les mises à jour
+    // passent par le Snap Store.
+    if (managedBySnap) {
+      _info = UpdateInfo(
+        currentVersion: currentVersion,
+        latestVersion: currentVersion,
+        hasUpdate: false,
+        releaseNotes: 'Les mises à jour d’OMNIA arrivent par le Snap Store, '
+            'automatiquement (ou avec « sudo snap refresh '
+            '${Platform.environment['SNAP_NAME']} »).',
+      );
+      _status = UpdateStatus.upToDate;
+      _statusController.add(_status);
+      return _info!;
+    }
 
     try {
       final client = HttpClient();
